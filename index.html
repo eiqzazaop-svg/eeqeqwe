@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat God | Smooth Motion</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600&family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        :root { 
+            --sidebar-bg: #131314; --main-bg: #0e0e0e; --text-main: #e3e3e3; 
+            --input-bg: #1e1f20; --gemini-blue: #4285f4; 
+            --gemini-gradient: linear-gradient(90deg, #4285f4, #9b72cb, #d96570);
+            --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body, html { margin: 0; padding: 0; height: 100%; background: var(--main-bg); color: var(--text-main); font-family: 'Plus Jakarta Sans', 'Sarabun', sans-serif; overflow: hidden; }
+        
+        /* Animation Keyframes */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; }
+        }
+
+        .layout { display: flex; height: 100vh; }
+        
+        /* Sidebar กับความนุ่มนวล */
+        .sidebar { width: 260px; background: var(--sidebar-bg); display: flex; flex-direction: column; padding: 15px; border-right: 1px solid #222; transition: var(--transition-smooth); }
+        .btn-new { padding: 12px; background: #1a1a1c; border-radius: 50px; border: 1px solid #333; color: white; cursor: pointer; text-align: center; margin-bottom: 20px; font-size: 14px; transition: var(--transition-smooth); }
+        .btn-new:hover { background: #333; transform: scale(1.02); }
+
+        .chat-item { padding: 12px; border-radius: 12px; font-size: 13px; color: #888; cursor: pointer; margin-bottom: 5px; transition: var(--transition-smooth); animation: fadeInUp 0.4s ease forwards; }
+        .chat-item:hover { background: #222; color: #fff; padding-left: 18px; }
+        .chat-item.active { background: #222; color: #fff; border-left: 4px solid var(--gemini-blue); }
+
+        /* Main Area */
+        .main-content { flex: 1; display: flex; flex-direction: column; position: relative; }
+        header { padding: 15px 25px; border-bottom: 1px solid #222; display: flex; justify-content: space-between; align-items: center; }
+        header span { background: var(--gemini-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: bold; font-size: 1.2rem; }
+
+        #chat-window { flex: 1; overflow-y: auto; padding-bottom: 150px; scroll-behavior: smooth; }
+        
+        /* ข้อความปรากฏแบบนุ่มนวล */
+        .message-row { display: flex; justify-content: center; padding: 25px 0; border-bottom: 1px solid #161616; animation: fadeInUp 0.5s ease-out forwards; }
+        .message-container { width: 90%; max-width: 800px; display: flex; gap: 20px; }
+        
+        .avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; flex-shrink: 0; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+        .ai-avatar { background: var(--gemini-gradient); color: white; }
+        .user-avatar { background: #444; }
+        
+        .text-content { font-size: 15.5px; line-height: 1.8; color: #d1d1d1; letter-spacing: 0.01em; }
+        .text-content strong { color: #fff; font-weight: 600; }
+        
+        /* Loading Dot Animation */
+        .loading-dots { display: none; padding: 20px; color: #666; animation: pulse 1.5s infinite; font-size: 14px; }
+
+        /* Input area - Floating effect */
+        .input-wrapper { position: absolute; bottom: 20px; left: 0; right: 0; display: flex; justify-content: center; z-index: 10; }
+        .input-box { 
+            width: 90%; max-width: 800px; background: var(--input-bg); border-radius: 30px; 
+            border: 1px solid #333; display: flex; padding: 8px 20px; align-items: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); transition: var(--transition-smooth);
+        }
+        .input-box:focus-within { border-color: #555; box-shadow: 0 10px 40px rgba(0,0,0,0.7); transform: translateY(-2px); }
+        
+        textarea { flex: 1; background: transparent; border: none; color: white; padding: 10px; outline: none; resize: none; font-family: inherit; font-size: 15px; }
+        .btn-send { background: transparent; border: none; color: var(--gemini-blue); cursor: pointer; font-size: 20px; transition: 0.2s; }
+        .btn-send:hover { transform: scale(1.2); color: #fff; }
+
+        /* Auth Screen Animation */
+        #auth-screen { position: fixed; inset: 0; background: #000; z-index: 999; display: flex; align-items: center; justify-content: center; transition: opacity 0.5s ease; }
+        .auth-card { width: 320px; text-align: center; animation: fadeInUp 0.8s ease; }
+    </style>
+</head>
+<body>
+
+<div id="auth-screen">
+    <div class="auth-card">
+        <h1 style="color: white; font-weight: 600; letter-spacing: -1px;">Chat God</h1>
+        <input type="email" id="email" class="auth-input" style="width:100%; padding:14px; margin-bottom:10px; border-radius:12px; background:#111; border:1px solid #333; color:white;" placeholder="อีเมล">
+        <input type="password" id="password" class="auth-input" style="width:100%; padding:14px; margin-bottom:10px; border-radius:12px; background:#111; border:1px solid #333; color:white;" placeholder="รหัสผ่าน">
+        <button id="btn-login" class="auth-btn" style="width:100%; padding:14px; background:white; border:none; border-radius:50px; font-weight:bold; cursor:pointer;">ดำเนินการต่อ</button>
+        <p id="toggle-auth" style="color: #555; font-size: 12px; cursor: pointer; margin-top: 20px;">สลับเข้าสู่ระบบ / สมัครสมาชิก</p>
+    </div>
+</div>
+
+<div class="layout">
+    <div class="sidebar">
+        <div class="btn-new" id="btn-new">＋ บทสนทนาใหม่</div>
+        <div class="history-list" id="history-list"></div>
+        <div id="user-display" style="color: #444; font-size: 10px; text-align: center;"></div>
+    </div>
+    <div class="main-content">
+        <header><div><span>Chat God</span></div><div id="btn-logout" style="color: #444; cursor: pointer; font-size: 13px;">Logout</div></header>
+        <div id="chat-window"></div>
+        <div id="loading" class="loading-dots">Chat God กำลังใช้ความคิด...</div>
+        <div class="input-wrapper">
+            <div class="input-box">
+                <textarea id="user-input" rows="1" placeholder="พิมพ์ข้อความที่นี่..."></textarea>
+                <button id="btn-send" class="btn-send">➤</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, query, where, getDocs, orderBy, doc, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyCmTqd0WBn01brrCD79pCCJ6ngJiEhw58g",
+        authDomain: "eiqee-50245.firebaseapp.com",
+        projectId: "eiqee-50245",
+        storageBucket: "eiqee-50245.firebasestorage.app",
+        messagingSenderId: "355292942762",
+        appId: "1:355292942762:web:b8a2e9181a1f6e97371bd3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let chatHistory = []; let currentId = null; let isLogin = true;
+
+    onAuthStateChanged(auth, user => {
+        if(user) {
+            document.getElementById('auth-screen').style.opacity = '0';
+            setTimeout(() => document.getElementById('auth-screen').style.display = 'none', 500);
+            document.getElementById('user-display').innerText = user.email;
+            loadSidebar();
+        } else {
+            document.getElementById('auth-screen').style.display = 'flex';
+        }
+    });
+
+    async function chat() {
+        const input = document.getElementById('user-input');
+        const text = input.value.trim();
+        if(!text) return;
+
+        addMsg(text, 'user');
+        input.value = '';
+        input.style.height = 'auto';
+        chatHistory.push({ role: "user", content: text });
+
+        document.getElementById('loading').style.display = 'block';
+
+        try {
+            const res = await fetch('http://127.0.0.1:3000/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messages: chatHistory })
+            });
+            const data = await res.json();
+            const aiMsg = data.choices[0].message.content;
+            
+            document.getElementById('loading').style.display = 'none';
+            addMsg(aiMsg, 'ai');
+            chatHistory.push({ role: "assistant", content: aiMsg });
+            save(text);
+        } catch(e) { 
+            document.getElementById('loading').style.display = 'none';
+            addMsg("❌ ไม่สามารถเชื่อมต่อ Server ได้", "ai"); 
+        }
+    }
+
+    async function save(t) {
+        const user = auth.currentUser; if(!user) return;
+        if(!currentId) {
+            const d = await addDoc(collection(db, "chats"), { userId: user.uid, title: t.substring(0,30), messages: chatHistory, time: Date.now() });
+            currentId = d.id;
+        } else {
+            await updateDoc(doc(db, "chats", currentId), { messages: chatHistory, time: Date.now() });
+        }
+        loadSidebar();
+    }
+
+    async function loadSidebar() {
+        const user = auth.currentUser;
+        const q = query(collection(db, "chats"), where("userId", "==", user.uid), orderBy("time", "desc"));
+        const s = await getDocs(q);
+        const list = document.getElementById('history-list'); list.innerHTML = '';
+        s.forEach(d => {
+            const div = document.createElement('div');
+            div.className = `chat-item ${d.id === currentId ? 'active' : ''}`;
+            div.innerText = d.data().title || "Untitled Chat";
+            div.onclick = () => loadRoom(d.id);
+            list.appendChild(div);
+        });
+    }
+
+    async function loadRoom(id) {
+        currentId = id;
+        const d = await getDoc(doc(db, "chats", id));
+        chatHistory = d.data().messages;
+        document.getElementById('chat-window').innerHTML = '';
+        chatHistory.forEach(m => addMsg(m.content, m.role === 'user' ? 'user' : 'ai'));
+        loadSidebar();
+    }
+
+    function addMsg(text, role) {
+        const win = document.getElementById('chat-window');
+        const row = document.createElement('div'); row.className = 'message-row';
+        
+        const htmlContent = role === 'ai' ? marked.parse(text) : text;
+        
+        row.innerHTML = `<div class="message-container">
+            <div class="avatar ${role==='user'?'user-avatar':'ai-avatar'}">${role==='user'?'YOU':'✨'}</div>
+            <div class="text-content">${htmlContent}</div>
+        </div>`;
+        
+        win.appendChild(row);
+        
+        renderMathInElement(row.querySelector('.text-content'), {
+            delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}]
+        });
+        
+        win.scrollTo({ top: win.scrollHeight, behavior: 'smooth' });
+    }
+
+    document.getElementById('btn-send').onclick = chat;
+    document.getElementById('btn-new').onclick = () => { currentId = null; chatHistory = []; document.getElementById('chat-window').innerHTML = ''; loadSidebar(); };
+    document.getElementById('btn-login').onclick = async () => {
+        const e = document.getElementById('email').value; const p = document.getElementById('password').value;
+        try { isLogin ? await signInWithEmailAndPassword(auth, e, p) : await createUserWithEmailAndPassword(auth, e, p); } catch(err) { alert(err.message); }
+    };
+    document.getElementById('toggle-auth').onclick = () => { isLogin = !isLogin; document.getElementById('btn-login').innerText = isLogin ? "Login" : "Sign Up"; };
+    document.getElementById('btn-logout').onclick = () => signOut(auth);
+    document.getElementById('user-input').onkeydown = e => { if(e.key==='Enter' && !e.shiftKey) { e.preventDefault(); chat(); } };
+</script>
+</body>
+</html>
